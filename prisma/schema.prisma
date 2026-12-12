@@ -1,0 +1,100 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CANDIDATE
+  EMPLOYER
+  ADMIN
+}
+
+enum WorkMode {
+  REMOTE
+  HYBRID
+  ONSITE
+}
+
+enum JobType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+}
+
+enum JobStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum ApplicationStage {
+  APPLIED
+  REVIEWING
+  SHORTLISTED
+  INTERVIEW
+  REJECTED
+  HIRED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(CANDIDATE)
+  companyName  String?
+  headline     String?
+  bio          String?  @db.Text
+  resumeUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  jobs         Job[]         @relation("EmployerJobs")
+  applications Application[] @relation("CandidateApplications")
+}
+
+model Job {
+  id           String    @id @default(cuid())
+  employerId   String
+  employer     User      @relation("EmployerJobs", fields: [employerId], references: [id], onDelete: Cascade)
+  title        String
+  companyName  String
+  location     String
+  workMode     WorkMode  @default(HYBRID)
+  jobType      JobType   @default(FULL_TIME)
+  salaryMin    Int?
+  salaryMax    Int?
+  currency     String    @default("KES")
+  description  String    @db.Text
+  requirements String    @db.Text
+  status       JobStatus @default(OPEN)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  applications Application[]
+
+  @@index([employerId])
+  @@index([status, workMode, jobType])
+}
+
+model Application {
+  id          String           @id @default(cuid())
+  jobId       String
+  job         Job              @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidateId String
+  candidate   User             @relation("CandidateApplications", fields: [candidateId], references: [id], onDelete: Cascade)
+  coverLetter String?          @db.Text
+  resumeUrl   String
+  stage       ApplicationStage @default(APPLIED)
+  notes       String?          @db.Text
+  appliedAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@unique([jobId, candidateId])
+  @@index([candidateId])
+}
